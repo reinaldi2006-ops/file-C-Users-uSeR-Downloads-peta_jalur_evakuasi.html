@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peta Jalur Evakuasi Banjir Jatinangor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<style>
+  :root{
+    --navy:#0c2f55;
+    --navy-dark:#08203b;
+    --orange:#f5821f;
+    --green:#1f9d55;
+    --red:#e03b3b;
+    --amber:#f0a500;
+    --yellow:#f4d35e;
+    --paper:#f6f8fb;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--paper);}
+  .evac-wrap{
+    max-width:1180px;margin:0 auto;background:#fff;
+    border:1px solid #d8e1ec;border-radius:14px;overflow:hidden;
+    box-shadow:0 4px 18px rgba(12,47,85,.12);
+  }
+  .evac-header{
+    background:linear-gradient(100deg,var(--navy) 0%,var(--navy-dark) 100%);
+    color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;
+    border-bottom:4px solid var(--orange);
+  }
+  .evac-header h1{
+    margin:0;font-size:20px;letter-spacing:.5px;font-weight:800;text-transform:uppercase;
+  }
+  .evac-header span.sub{display:block;font-size:11.5px;font-weight:400;color:#cfe0f5;letter-spacing:.3px;text-transform:none;margin-top:2px;}
+  .evac-header .badge{
+    background:var(--orange);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;
+    border-radius:20px;white-space:nowrap;
+  }
+  .map-shell{position:relative;width:100%;height:560px;background:#dfeaf5;}
+  #map{position:absolute;inset:0;z-index:1;}
+
+  .legend-panel{
+    position:absolute;top:10px;left:10px;z-index:500;
+    background:rgba(255,255,255,.96);border-radius:10px;padding:10px 12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:11.5px;color:#16314f;
+    max-width:202px;border:1px solid #d4dee9;
+  }
+  .legend-panel h3{margin:0 0 6px;font-size:12px;color:var(--navy);font-weight:800;border-bottom:2px solid var(--orange);padding-bottom:4px;}
+  .legend-row{display:flex;align-items:center;gap:7px;margin:4px 0;line-height:1.25;}
+  .sw{width:14px;height:14px;border-radius:3px;flex-shrink:0;}
+  .sw.red{background:rgba(224,59,59,.75);}
+  .sw.orange{background:rgba(245,130,31,.7);}
+  .sw.yellow{background:rgba(244,211,94,.8);}
+  .line-sw{width:18px;height:0;border-top:3px solid var(--green);flex-shrink:0;}
+  .line-sw.dash{border-top:3px dashed var(--green);}
+  .icon-sw{width:16px;height:16px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;}
+
+  .compass{
+    position:absolute;bottom:14px;left:12px;z-index:500;
+    background:rgba(255,255,255,.92);border-radius:50%;width:54px;height:54px;
+    box-shadow:0 2px 8px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;
+  }
+  .dir-label{
+    position:absolute;z-index:500;background:rgba(12,47,85,.88);color:#fff;
+    font-size:11px;font-weight:700;padding:4px 9px;border-radius:14px;white-space:nowrap;
+    box-shadow:0 2px 6px rgba(0,0,0,.25);
+  }
+  .dir-ne{top:12px;right:12px;}
+  .dir-sw{bottom:14px;right:12px;}
+
+  .loading-overlay{
+    position:absolute;inset:0;z-index:900;background:rgba(246,248,251,.92);
+    display:flex;align-items:center;justify-content:center;color:var(--navy);
+    font-size:13px;font-weight:600;text-align:center;padding:20px;transition:opacity .4s;
+  }
+  .spinner{width:16px;height:16px;border:3px solid #cdd9e8;border-top-color:var(--navy);border-radius:50%;
+    animation:spin .8s linear infinite;margin-right:8px;display:inline-block;vertical-align:middle;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .evac-footer{
+    background:#eef3f9;padding:9px 22px;font-size:10.5px;color:#5b7290;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;border-top:1px solid #d8e1ec;
+  }
+  .leaflet-popup-content{font-size:12.5px;line-height:1.4;}
+  .leaflet-popup-content b{color:var(--navy);}
+  .leaflet-control-scale-line{background:rgba(255,255,255,.85)!important;}
+
+  @media (max-width:640px){
+    .map-shell{height:440px;}
+    .legend-panel{max-width:150px;font-size:10.5px;}
+    .evac-header h1{font-size:15px;}
+  }
+</style>
+</head>
+<body>
+<div class="evac-wrap">
+
+  <div class="evac-header">
+    <div>
+      <h1>Peta Jalur Evakuasi Banjir Jatinangor</h1>
+      <span class="sub">Desa Cikeruh &amp; sekitarnya · Kecamatan Jatinangor, Kabupaten Sumedang — basemap OpenStreetMap (lokasi nyata)</span>
+    </div>
+    <div class="badge">KELOMPOK 6 · TEKNIK GEOLOGI</div>
+  </div>
+
+  <div class="map-shell">
+    <div id="map"></div>
+
+    <div class="legend-panel">
+      <h3>LEGENDA</h3>
+      <div class="legend-row"><span class="sw red"></span> Rawan Banjir Tinggi</div>
+      <div class="legend-row"><span class="sw orange"></span> Rawan Banjir Sedang</div>
+      <div class="legend-row"><span class="sw yellow"></span> Rawan Banjir Rendah</div>
+      <div class="legend-row"><span class="line-sw"></span> Jalur Evakuasi Utama</div>
+      <div class="legend-row"><span class="line-sw dash"></span> Jalur Evakuasi Alternatif</div>
+      <div class="legend-row"><span class="icon-sw" style="background:#1f9d55">●</span> Titik Kumpul</div>
+      <div class="legend-row"><span class="icon-sw" style="background:#e03b3b;color:#fff;font-weight:800;">+</span> Pos Kesehatan</div>
+      <div class="legend-row"><span class="icon-sw" style="background:#0c2f55">⌂</span> Tempat Pengungsian</div>
+    </div>
+
+    <div class="compass" title="Arah Utara">
+      <svg width="40" height="40" viewBox="0 0 40 40">
+        <circle cx="20" cy="20" r="18" fill="none" stroke="#0c2f55" stroke-width="1.2"/>
+        <polygon points="20,4 24,20 20,16 16,20" fill="#e03b3b"/>
+        <polygon points="20,36 24,20 20,24 16,20" fill="#0c2f55"/>
+        <text x="20" y="2" font-size="6" text-anchor="middle" fill="#0c2f55" font-weight="700">U</text>
+        <text x="38" y="22.5" font-size="6" text-anchor="middle" fill="#0c2f55" font-weight="700">T</text>
+        <text x="20" y="40" font-size="6" text-anchor="middle" fill="#0c2f55" font-weight="700">S</text>
+        <text x="2" y="22.5" font-size="6" text-anchor="middle" fill="#0c2f55" font-weight="700">B</text>
+      </svg>
+    </div>
+
+    <div class="dir-label dir-ne">Arah Tanjungsari / Sumedang →</div>
+    <div class="dir-label dir-sw">← Arah Cileunyi / Bandung</div>
+
+    <div class="loading-overlay" id="loadingOverlay">
+      <div><span class="spinner"></span>Mengambil jalur jalan sungguhan dari OpenStreetMap (OSRM)…</div>
+    </div>
+  </div>
+
+  <div class="evac-footer">
+    <span>Basemap &amp; jalan: © OpenStreetMap contributors · Routing: OSRM · Lokasi: Google Places (data nyata)</span>
+    <span>Dibuat untuk Tugas PDR/Geologi — Kelompok 6, Teknik Geologi, Universitas Padjadjaran</span>
+  </div>
+</div>
+
+<script>
+// ============ DATA LOKASI NYATA (Jatinangor, Kab. Sumedang) ============
+// Koordinat diverifikasi via data tempat nyata (Google Places), bukan rekaan.
+const POI = {
+  unpad:      { name: "Kampus UNPAD Jatinangor",        sub: "Tempat Evakuasi Sementara", lat: -6.9261315, lng: 107.7746884, type: "shelter" },
+  gsg:        { name: "GSG ITB Jatinangor",              sub: "Tempat Pengungsian (Gedung Serbaguna)", lat: -6.9263919, lng: 107.7695675, type: "shelter" },
+  puskesmas:  { name: "Puskesmas Jatinangor",            sub: "Pos Kesehatan", lat: -6.9322766, lng: 107.7777977, type: "health" },
+  tk1:        { name: "Lapangan Ciawi",                  sub: "Titik Kumpul 1", lat: -6.9368723, lng: 107.7734534, type: "gather" },
+  tk3:        { name: "Kantor Desa Cikeruh",              sub: "Titik Kumpul 3", lat: -6.9387301, lng: 107.7738587, type: "gather" },
+  tk2:        { name: "Masjid Jami Al-Ikhlas (Hegarmanah)", sub: "Titik Kumpul 2", lat: -6.9397158, lng: 107.778961, type: "gather" },
+  flood:      { name: "Cikeruh Lio (RW 07–09)",           sub: "Zona rawan banjir tertinggi — bantaran Sungai Cikeruh", lat: -6.9405872, lng: 107.7824590, type: "flood" }
+};
+
+const map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([-6.9335, 107.7762], 15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+L.control.scale({ metric: true, imperial: false, position: 'bottomright' }).addTo(map);
+
+// ============ ZONA RAWAN BANJIR (berdasarkan data lapangan: RW 07/08/09/10 Cikeruh Lio) ============
+L.circle([-6.9382, 107.7785], { radius: 480, color: 'transparent', fillColor: '#f4d35e', fillOpacity: 0.45 }).addTo(map);
+L.circle([-6.9398, 107.7805], { radius: 380, color: 'transparent', fillColor: '#f5821f', fillOpacity: 0.45 }).addTo(map);
+L.circle([-6.9408, 107.7822], { radius: 230, color: '#c0392b', weight: 1, fillColor: '#e03b3b', fillOpacity: 0.5 }).addTo(map);
+
+// ============ ICON HELPERS ============
+function pin(bg, glyph, size=30){
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};
+            border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);
+            display:flex;align-items:center;justify-content:center;color:#fff;font-size:${size*0.5}px;font-weight:800;">${glyph}</div>`,
+    iconSize: [size,size], iconAnchor: [size/2,size/2]
+  });
+}
+const personSVG = `<svg width="60%" height="60%" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="7" r="4.2"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg>`;
+const icons = {
+  gather: pin('#1f9d55', personSVG, 28),
+  health: pin('#e03b3b','+',28),
+  shelter: pin('#0c2f55','&#8962;',32),
+  flood: pin('#e03b3b','!',30)
+};
+
+function addMarker(p, icon){
+  L.marker([p.lat, p.lng], { icon }).addTo(map)
+    .bindPopup(`<b>${p.name}</b><br>${p.sub}`);
+}
+addMarker(POI.flood, icons.flood);
+addMarker(POI.tk1, icons.gather);
+addMarker(POI.tk2, icons.gather);
+addMarker(POI.tk3, icons.gather);
+addMarker(POI.puskesmas, icons.health);
+addMarker(POI.unpad, icons.shelter);
+addMarker(POI.gsg, icons.shelter);
+
+// ============ ROUTING NYATA MENGIKUTI JALAN (OSRM) DENGAN FALLBACK ============
+async function getRoute(a, b){
+  const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+  try{
+    const res = await fetch(url);
+    const data = await res.json();
+    if(data.code === 'Ok' && data.routes && data.routes.length){
+      return data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+    }
+    throw new Error('no route');
+  }catch(e){
+    return [[a.lat,a.lng],[b.lat,b.lng]]; // fallback garis lurus
+  }
+}
+
+function bearing(p1, p2){
+  const lat1 = p1[0]*Math.PI/180, lat2 = p2[0]*Math.PI/180;
+  const dLon = (p2[1]-p1[1])*Math.PI/180;
+  const y = Math.sin(dLon)*Math.cos(lat2);
+  const x = Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+  return (Math.atan2(y,x)*180/Math.PI + 360) % 360;
+}
+
+function drawRoute(coords, style, addArrow=true){
+  const line = L.polyline(coords, style).addTo(map);
+  if(addArrow && coords.length>1){
+    const last = coords[coords.length-1];
+    const prev = coords[Math.max(0,coords.length-4)];
+    const ang = bearing(prev, last);
+    const arrowIcon = L.divIcon({
+      className:'',
+      html:`<div style="transform:rotate(${ang}deg);width:0;height:0;
+            border-left:7px solid transparent;border-right:7px solid transparent;
+            border-bottom:14px solid ${style.color};filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));"></div>`,
+      iconSize:[14,14], iconAnchor:[7,7]
+    });
+    L.marker(last, {icon: arrowIcon, interactive:false}).addTo(map);
+  }
+  return line;
+}
+
+const mainStyle = { color: '#1f9d55', weight: 5, opacity: 0.9 };
+const altStyle  = { color: '#1f9d55', weight: 4, opacity: 0.85, dashArray: '10,8' };
+
+const legs = [
+  { from: POI.tk2, to: POI.tk3, style: mainStyle },
+  { from: POI.tk3, to: POI.tk1, style: mainStyle },
+  { from: POI.tk1, to: POI.puskesmas, style: mainStyle },
+  { from: POI.puskesmas, to: POI.unpad, style: mainStyle },
+  { from: POI.puskesmas, to: POI.gsg, style: mainStyle },
+  { from: POI.tk2, to: POI.gsg, style: altStyle }
+];
+
+Promise.all(legs.map(async leg => {
+  const coords = await getRoute(leg.from, leg.to);
+  drawRoute(coords, leg.style, true);
+})).then(() => {
+  document.getElementById('loadingOverlay').style.opacity = 0;
+  setTimeout(() => { document.getElementById('loadingOverlay').style.display = 'none'; }, 400);
+}).catch(() => {
+  document.getElementById('loadingOverlay').style.display = 'none';
+});
+</script>
+</body>
+</html>
